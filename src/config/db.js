@@ -6,13 +6,25 @@ export const DB_NAME = env.DB_NAME;
 
 // Reuse one MongoClient across serverless invocations (Vercel).
 const mongoCache = globalThis.__wedplanMongoCache || {
-  client: new MongoClient(env.DB_URI, { maxPoolSize: 10 }),
+  client: new MongoClient(env.DB_URI, {
+    maxPoolSize: 10,
+    minPoolSize: 0,
+    maxIdleTimeMS: 10000,
+    serverSelectionTimeoutMS: 10000,
+    socketTimeoutMS: 20000,
+    retryReads: true,
+    retryWrites: true,
+  }),
   connectPromise: null,
   indexesReady: false,
 };
 globalThis.__wedplanMongoCache = mongoCache;
 
 const client = mongoCache.client;
+client.on("topologyClosed", () => {
+  mongoCache.connectPromise = null;
+  mongoCache.indexesReady = false;
+});
 let db = client.db(DB_NAME);
 
 async function ensureIndexes() {
